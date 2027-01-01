@@ -59,9 +59,13 @@ function mockOmdb(answers) {
 const neverAnswers = () => new Promise(() => {});
 
 async function searchFor(title) {
-  await userEvent.click(screen.getByRole("textbox"));
+  await userEvent.click(screen.getByLabelText("Search movies"));
   await userEvent.paste(title);
   await screen.findByText(searchResult.Search[0].Title);
+}
+
+function selectMovie(title) {
+  return userEvent.click(screen.getByRole("button", { name: title }));
 }
 
 function rateSelectedMovie(rating) {
@@ -98,6 +102,18 @@ describe("saved watched list", () => {
     expect(screen.getByText(savedMovie.title)).toBeInTheDocument();
     expect(screen.getByText("224 min")).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("watched"))).toEqual([savedMovie]);
+  });
+
+  it("removes a movie", async () => {
+    localStorage.setItem("watched", JSON.stringify([savedMovie]));
+    render(<App />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: `Remove ${savedMovie.title}` })
+    );
+
+    expect(screen.getByText("0 movies")).toBeInTheDocument();
+    expect(localStorage.getItem("watched")).toBe("[]");
   });
 
   it.each(["{not json", "null", '{"title":"x"}', "[null]"])(
@@ -159,7 +175,7 @@ describe("OMDb configuration", () => {
     const fetchMock = mockOmdb({});
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "inception");
+    await userEvent.type(screen.getByLabelText("Search movies"), "inception");
 
     expect(screen.getByText(/VITE_OMDB_API_KEY/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -169,7 +185,7 @@ describe("OMDb configuration", () => {
     const fetchMock = mockOmdb({ "fast & furious": searchResult });
     render(<App />);
 
-    await userEvent.click(screen.getByRole("textbox"));
+    await userEvent.click(screen.getByLabelText("Search movies"));
     await userEvent.paste("fast & furious");
 
     expect(await screen.findByText("Inception")).toBeInTheDocument();
@@ -185,7 +201,7 @@ describe("movie search", () => {
     const fetchMock = mockOmdb({ inception: searchResult });
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "inception ");
+    await userEvent.type(screen.getByLabelText("Search movies"), "inception ");
 
     expect(await screen.findByText("Inception")).toBeInTheDocument();
     expect(screen.getByText(/^Found/)).toHaveTextContent("Found 2 results");
@@ -196,9 +212,9 @@ describe("movie search", () => {
     const fetchMock = mockOmdb({ inc: neverAnswers, ince: neverAnswers });
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "inc");
+    await userEvent.type(screen.getByLabelText("Search movies"), "inc");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    await userEvent.type(screen.getByRole("textbox"), "e");
+    await userEvent.type(screen.getByLabelText("Search movies"), "e");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(screen.getByText("Loading...")).toBeInTheDocument();
@@ -207,7 +223,7 @@ describe("movie search", () => {
   it("clears and focuses the search when Enter is pressed on the page", async () => {
     mockOmdb({ inception: searchResult });
     render(<App />);
-    const search = screen.getByRole("textbox");
+    const search = screen.getByLabelText("Search movies");
 
     await searchFor("inception");
     act(() => search.blur());
@@ -222,10 +238,10 @@ describe("movie search", () => {
     render(<App />);
 
     await searchFor("inception");
-    act(() => screen.getAllByText("–")[1].focus());
+    act(() => screen.getByLabelText("Toggle watched movies").focus());
     await userEvent.keyboard("{Enter}");
 
-    expect(screen.getByRole("textbox")).toHaveValue("inception");
+    expect(screen.getByLabelText("Search movies")).toHaveValue("inception");
     expect(screen.queryByText("Movies you watched")).not.toBeInTheDocument();
   });
 
@@ -233,7 +249,10 @@ describe("movie search", () => {
     mockOmdb({ inc: neverAnswers });
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "inc{Backspace}");
+    await userEvent.type(
+      screen.getByLabelText("Search movies"),
+      "inc{Backspace}"
+    );
 
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });
@@ -248,7 +267,7 @@ describe("movie search", () => {
     });
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "the");
+    await userEvent.type(screen.getByLabelText("Search movies"), "the");
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
   });
@@ -261,7 +280,7 @@ describe("movie search", () => {
     render(<App />);
 
     await searchFor("inception");
-    await userEvent.type(screen.getByRole("textbox"), "x");
+    await userEvent.type(screen.getByLabelText("Search movies"), "x");
 
     expect(
       await screen.findByText(/Could not reach the movie database/)
@@ -276,7 +295,7 @@ describe("movie details", () => {
     render(<App />);
 
     await searchFor("inception");
-    await userEvent.click(screen.getByText("Inception"));
+    await selectMovie("Inception");
     await screen.findByText(inception.Plot);
     await rateSelectedMovie(9);
     await userEvent.click(screen.getByText("+ Add to list"));
@@ -295,6 +314,19 @@ describe("movie details", () => {
     ]);
   });
 
+  it("opens and closes with the keyboard", async () => {
+    mockOmdb({ inception: searchResult, tt1375666: inception });
+    render(<App />);
+
+    await searchFor("inception");
+    act(() => screen.getByRole("button", { name: "Inception" }).focus());
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText(inception.Plot)).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByText("Movies you watched")).toBeInTheDocument();
+  });
+
   it("adds a movie whose rating and runtime are unknown", async () => {
     mockOmdb({
       inception: searchResult,
@@ -303,7 +335,7 @@ describe("movie details", () => {
     const { container } = render(<App />);
 
     await searchFor("inception");
-    await userEvent.click(screen.getByText("Inception"));
+    await selectMovie("Inception");
     await screen.findByText(inception.Plot);
     await rateSelectedMovie(9);
     await userEvent.click(screen.getByText("+ Add to list"));
@@ -322,12 +354,12 @@ describe("movie details", () => {
     render(<App />);
 
     await searchFor("inception");
-    await userEvent.click(screen.getByText("Inception"));
+    await selectMovie("Inception");
 
     expect(
       await screen.findByText(/Could not reach the movie database/)
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByText("←"));
+    await userEvent.click(screen.getByLabelText("Close movie details"));
     expect(screen.getByText("Movies you watched")).toBeInTheDocument();
   });
 
@@ -344,8 +376,8 @@ describe("movie details", () => {
     render(<App />);
 
     await searchFor("inception");
-    await userEvent.click(screen.getByText("Inception"));
-    await userEvent.click(screen.getByText("The Crack"));
+    await selectMovie("Inception");
+    await selectMovie("The Crack");
     await screen.findByRole("heading", { level: 2, name: "The Crack" });
     await act(async () => answerInception());
 
@@ -364,11 +396,11 @@ describe("movie details", () => {
     render(<App />);
 
     await searchFor("inception");
-    await userEvent.click(screen.getByText("Inception"));
+    await selectMovie("Inception");
     await screen.findByRole("heading", { level: 2, name: "Inception" });
     await rateSelectedMovie(9);
     expect(screen.getByText("+ Add to list")).toBeInTheDocument();
-    await userEvent.click(screen.getByText("The Crack"));
+    await selectMovie("The Crack");
     await screen.findByRole("heading", { level: 2, name: "The Crack" });
 
     expect(screen.queryByText("+ Add to list")).not.toBeInTheDocument();

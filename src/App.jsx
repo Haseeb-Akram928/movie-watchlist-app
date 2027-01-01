@@ -73,7 +73,7 @@ export default function App() {
       </NavBar>
 
       <Main>
-        <Box>
+        <Box label="search results">
           {isLoading && <Loader />}
           {!isLoading && !error && (
             <MovieList movies={movies} onSelectMovie={handleSelectMovie} />
@@ -81,7 +81,7 @@ export default function App() {
           {error && <ErrorMessage message={error} />}
         </Box>
 
-        <Box>
+        <Box label="watched movies">
           {selectedId ? (
             <MovieDetails
               key={selectedId}
@@ -106,13 +106,17 @@ export default function App() {
 }
 
 function Loader() {
-  return <p className="loader">Loading...</p>;
+  return (
+    <p className="loader" role="status">
+      Loading...
+    </p>
+  );
 }
 
 function ErrorMessage({ message }) {
   return (
-    <p className="error">
-      <span>⛔️</span> {message}
+    <p className="error" role="alert">
+      <span aria-hidden="true">⛔️</span> {message}
     </p>
   );
 }
@@ -129,7 +133,7 @@ function NavBar({ children }) {
 function Logo() {
   return (
     <div className="logo">
-      <span role="img">🍿</span>
+      <span aria-hidden="true">🍿</span>
       <h1>usePopcorn</h1>
     </div>
   );
@@ -160,6 +164,7 @@ function Search({ query, setQuery }) {
     <input
       className="search"
       type="text"
+      aria-label="Search movies"
       placeholder="Search movies..."
       value={query}
       onChange={(e) => setQuery(e.target.value)}
@@ -170,7 +175,7 @@ function Search({ query, setQuery }) {
 
 function NumResults({ movies }) {
   return (
-    <p className="num-results">
+    <p className="num-results" role="status">
       Found <strong>{movies.length}</strong> results
     </p>
   );
@@ -180,12 +185,18 @@ function Main({ children }) {
   return <main className="main">{children}</main>;
 }
 
-function Box({ children }) {
+function Box({ label, children }) {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
     <div className="box">
-      <button className="btn-toggle" onClick={() => setIsOpen((open) => !open)}>
+      <button
+        type="button"
+        className="btn-toggle"
+        aria-label={`Toggle ${label}`}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+      >
         {isOpen ? "–" : "+"}
       </button>
 
@@ -206,12 +217,22 @@ function MovieList({ movies, onSelectMovie }) {
 
 function Movie({ movie, onSelectMovie }) {
   return (
-    <li onClick={() => onSelectMovie(movie.imdbID)}>
+    <li>
       <Poster src={movie.Poster} title={movie.Title} />
-      <h3>{movie.Title}</h3>
+      <h3>
+        <button
+          type="button"
+          className="btn-movie"
+          onClick={() => onSelectMovie(movie.imdbID)}
+        >
+          {movie.Title}
+        </button>
+      </h3>
       <div>
         <p>
-          <span>🗓</span>
+          <span role="img" aria-label="Year">
+            🗓
+          </span>
           <span>{movie.Year}</span>
         </p>
       </div>
@@ -352,7 +373,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
               </p>
               <p>{genre}</p>
               <p>
-                <span>⭐️</span>
+                <span aria-hidden="true">⭐️</span>
                 {imdbRating} IMDb rating
               </p>
             </div>
@@ -367,14 +388,19 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
                     onSetRating={setUserRating}
                   />
                   {userRating > 0 && (
-                    <button className="btn-add" onClick={handleAdd}>
+                    <button
+                      type="button"
+                      className="btn-add"
+                      onClick={handleAdd}
+                    >
                       + Add to list
                     </button>
                   )}
                 </>
               ) : (
                 <p>
-                  You rated this movie {watchedUserRating} <span>⭐️</span>
+                  You rated this movie {watchedUserRating}{" "}
+                  <span aria-hidden="true">⭐️</span>
                 </p>
               )}
             </div>
@@ -403,21 +429,27 @@ function WatchedSummary({ watched }) {
       <h2>Movies you watched</h2>
       <div>
         <p>
-          <span>#️⃣</span>
+          <span aria-hidden="true">#️⃣</span>
           <span>
             {watched.length} {watched.length === 1 ? "movie" : "movies"}
           </span>
         </p>
         <p>
-          <span>⭐️</span>
+          <span role="img" aria-label="Average IMDb rating">
+            ⭐️
+          </span>
           <span>{avgImdbRating}</span>
         </p>
         <p>
-          <span>🌟</span>
+          <span role="img" aria-label="Your average rating">
+            🌟
+          </span>
           <span>{avgUserRating}</span>
         </p>
         <p>
-          <span>⏳</span>
+          <span role="img" aria-label="Average runtime">
+            ⏳
+          </span>
           <span>{avgRuntime}</span>
         </p>
       </div>
@@ -446,20 +478,28 @@ function WatchedMovie({ movie, onDeleteWatched }) {
       <h3>{movie.title}</h3>
       <div>
         <p>
-          <span>⭐️</span>
+          <span role="img" aria-label="IMDb rating">
+            ⭐️
+          </span>
           <span>{movie.imdbRating ?? "N/A"}</span>
         </p>
         <p>
-          <span>🌟</span>
+          <span role="img" aria-label="Your rating">
+            🌟
+          </span>
           <span>{movie.userRating}</span>
         </p>
         <p>
-          <span>⏳</span>
+          <span role="img" aria-label="Runtime">
+            ⏳
+          </span>
           <span>{formatRuntime(movie.runtime)}</span>
         </p>
 
         <button
+          type="button"
           className="btn-delete"
+          aria-label={`Remove ${movie.title}`}
           onClick={() => onDeleteWatched(movie.imdbID)}
         >
           X
