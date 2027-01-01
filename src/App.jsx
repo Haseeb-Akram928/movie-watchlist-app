@@ -70,6 +70,7 @@ export default function App() {
         <Box>
           {selectedId ? (
             <MovieDetails
+              key={selectedId}
               selectedId={selectedId}
               onCloseMovie={handleCloseMovie}
               onAddWatched={handleAddWatched}
@@ -205,7 +206,8 @@ function Movie({ movie, onSelectMovie }) {
 
 function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
   const [movie, setMovie] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [userRating, setUserRating] = useState("");
 
   const isWatched = watched.map((movie) => movie.imdbID).includes(selectedId);
@@ -260,12 +262,23 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
 
   useEffect(
     function () {
+      const controller = new AbortController();
+
       async function getMovieDetails() {
-        setIsLoading(true);
-        setMovie(await fetchFromOmdb({ i: selectedId }));
+        try {
+          setMovie(await fetchFromOmdb({ i: selectedId }, controller.signal));
+        } catch (err) {
+          if (controller.signal.aborted) return;
+
+          setError(err.message);
+        }
         setIsLoading(false);
       }
       getMovieDetails();
+
+      return function () {
+        controller.abort();
+      };
     },
     [selectedId]
   );
@@ -284,15 +297,20 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
 
   return (
     <div className="details">
-      {isLoading ? (
-        <Loader />
-      ) : (
+      <button
+        type="button"
+        className="btn-back"
+        aria-label="Close movie details"
+        onClick={onCloseMovie}
+      >
+        &larr;
+      </button>
+      {isLoading && <Loader />}
+      {error && <ErrorMessage message={error} />}
+      {!isLoading && !error && (
         <>
           <header>
-            <button className="btn-back" onClick={onCloseMovie}>
-              &larr;
-            </button>
-            <img src={poster} alt={`Poster of ${movie} movie`} />
+            <img src={poster} alt={`${title} poster`} />
             <div className="details-overview">
               <h2>{title}</h2>
               <p>
@@ -322,7 +340,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
                 </>
               ) : (
                 <p>
-                  You rated with movie {watchedUserRating} <span>⭐️</span>
+                  You rated this movie {watchedUserRating} <span>⭐️</span>
                 </p>
               )}
             </div>

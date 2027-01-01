@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -15,6 +15,22 @@ const searchResult = {
     { imdbID: "tt7321322", Title: "The Crack", Year: "2019", Poster: "N/A" },
   ],
 };
+
+const inception = {
+  Response: "True",
+  Title: "Inception",
+  Year: "2010",
+  Poster: "https://example.com/inception.jpg",
+  Runtime: "148 min",
+  imdbRating: "8.8",
+  Plot: "A thief steals secrets through dreams.",
+  Released: "16 Jul 2010",
+  Actors: "Leonardo DiCaprio",
+  Director: "Christopher Nolan",
+  Genre: "Action, Sci-Fi",
+};
+
+const theCrack = { ...inception, Title: "The Crack", Poster: "N/A" };
 
 // Answers OMDb requests by their "s" or "i" value, the real API is never called.
 // A function is called for its answer, anything else is sent as JSON.
@@ -35,6 +51,12 @@ function mockOmdb(answers) {
 }
 
 const neverAnswers = () => new Promise(() => {});
+
+async function searchFor(title) {
+  await userEvent.click(screen.getByRole("textbox"));
+  await userEvent.paste(title);
+  await screen.findByText(searchResult.Search[0].Title);
+}
 
 beforeEach(() => {
   vi.stubEnv("VITE_OMDB_API_KEY", "test-key");
@@ -168,16 +190,99 @@ describe("movie search", () => {
       inceptionx: () => Promise.reject(new TypeError("Failed to fetch")),
     });
     render(<App />);
-    const search = screen.getByRole("textbox");
 
-    await userEvent.click(search);
-    await userEvent.paste("inception");
-    await screen.findByText("Inception");
-    await userEvent.type(search, "x");
+    await searchFor("inception");
+    await userEvent.type(screen.getByRole("textbox"), "x");
 
     expect(
       await screen.findByText(/Could not reach the movie database/)
     ).toBeInTheDocument();
     expect(screen.getByText("0")).toBeInTheDocument();
+  });
+});
+
+describe("movie details", () => {
+  it("adds a rated movie to the watched list", async () => {
+    mockOmdb({ inception: searchResult, tt1375666: inception });
+    const { container } = render(<App />);
+
+    await searchFor("inception");
+    await userEvent.click(screen.getByText("Inception"));
+    await screen.findByText(inception.Plot);
+    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    await userEvent.click(screen.getByText("+ Add to list"));
+
+    expect(screen.getByText("Movies you watched")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("watched"))).toEqual([
+      {
+        imdbID: "tt1375666",
+        title: "Inception",
+        year: "2010",
+        poster: "https://example.com/inception.jpg",
+        imdbRating: 8.8,
+        runtime: 148,
+        userRating: 9,
+      },
+    ]);
+  });
+
+  it("shows an error that can be closed when the details fail to load", async () => {
+    mockOmdb({
+      inception: searchResult,
+      tt1375666: () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    render(<App />);
+
+    await searchFor("inception");
+    await userEvent.click(screen.getByText("Inception"));
+
+    expect(
+      await screen.findByText(/Could not reach the movie database/)
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText("←"));
+    expect(screen.getByText("Movies you watched")).toBeInTheDocument();
+  });
+
+  it("ignores a late answer for a movie that is no longer selected", async () => {
+    let answerInception;
+    mockOmdb({
+      inception: searchResult,
+      tt1375666: () =>
+        new Promise((resolve) => {
+          answerInception = () => resolve(Response.json(inception));
+        }),
+      tt7321322: theCrack,
+    });
+    render(<App />);
+
+    await searchFor("inception");
+    await userEvent.click(screen.getByText("Inception"));
+    await userEvent.click(screen.getByText("The Crack"));
+    await screen.findByRole("heading", { level: 2, name: "The Crack" });
+    await act(async () => answerInception());
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+      "The Crack"
+    );
+    expect(document.title).toBe("Movie | The Crack");
+  });
+
+  it("does not carry a rating over to the next movie", async () => {
+    mockOmdb({
+      inception: searchResult,
+      tt1375666: inception,
+      tt7321322: theCrack,
+    });
+    const { container } = render(<App />);
+
+    await searchFor("inception");
+    await userEvent.click(screen.getByText("Inception"));
+    await screen.findByRole("heading", { level: 2, name: "Inception" });
+    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    expect(screen.getByText("+ Add to list")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("The Crack"));
+    await screen.findByRole("heading", { level: 2, name: "The Crack" });
+
+    expect(screen.queryByText("+ Add to list")).not.toBeInTheDocument();
   });
 });
