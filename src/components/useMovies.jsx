@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-
-const KEY = "f84fc31d";
+import { getOmdbUrl, hasApiKey, MISSING_KEY_MESSAGE } from "../omdb";
 
 export default function useMovies(query) {
   const [movies, setMovies] = useState([]);
@@ -16,10 +15,9 @@ export default function useMovies(query) {
           setIsLoading(true);
           setError("");
 
-          const res = await fetch(
-            `http://www.omdbapi.com/?apikey=${KEY}&s=${query}`,
-            { signal: controller.signal }
-          );
+          const res = await fetch(getOmdbUrl({ s: query }), {
+            signal: controller.signal,
+          });
 
           if (!res.ok)
             throw new Error("Something went wrong with fetching movies");
@@ -37,6 +35,11 @@ export default function useMovies(query) {
         } finally {
           setIsLoading(false);
         }
+      }
+
+      if (!hasApiKey()) {
+        setError(MISSING_KEY_MESSAGE);
+        return;
       }
 
       if (query.length < 3) {

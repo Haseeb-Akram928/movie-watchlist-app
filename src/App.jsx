@@ -1,12 +1,11 @@
 import { useEffect, useState, useRef } from "react";
 import useMovies from "./components/useMovies";
 import StarRating from "./components/StarRating";
+import { getOmdbUrl } from "./omdb";
 import "./App.css";
 
 const average = (arr) =>
   arr.reduce((acc, cur, i, arr) => acc + cur / arr.length, 0);
-
-const KEY = "f84fc31d";
 
 function getStoredWatched() {
   try {
@@ -263,9 +262,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
     function () {
       async function getMovieDetails() {
         setIsLoading(true);
-        const res = await fetch(
-          `http://www.omdbapi.com/?apikey=${KEY}&i=${selectedId}`
-        );
+        const res = await fetch(getOmdbUrl({ i: selectedId }));
         const data = await res.json();
         setMovie(data);
         setIsLoading(false);
