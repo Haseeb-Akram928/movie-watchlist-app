@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { fetchFromOmdb, hasApiKey, MISSING_KEY_MESSAGE } from "../omdb";
 
+const SEARCH_DELAY = 300;
+
 export default function useMovies(query) {
   const [movies, setMovies] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -44,9 +46,11 @@ export default function useMovies(query) {
       }
 
       setIsLoading(true);
-      fetchMovies();
+      // Wait for a pause in typing, the free OMDb key has a daily request limit
+      const timer = setTimeout(fetchMovies, SEARCH_DELAY);
 
       return function () {
+        clearTimeout(timer);
         controller.abort();
       };
     },

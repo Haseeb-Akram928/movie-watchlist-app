@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -115,11 +115,25 @@ describe("OMDb configuration", () => {
 });
 
 describe("movie search", () => {
-  it("keeps loading while a newer search replaces an aborted one", async () => {
-    mockOmdb({ inc: neverAnswers, ince: neverAnswers });
+  it("sends one request for a title typed without a pause", async () => {
+    const fetchMock = mockOmdb({ inception: searchResult });
     render(<App />);
 
-    await userEvent.type(screen.getByRole("textbox"), "ince");
+    await userEvent.type(screen.getByRole("textbox"), "inception ");
+
+    expect(await screen.findByText("Inception")).toBeInTheDocument();
+    expect(screen.getByText(/^Found/)).toHaveTextContent("Found 2 results");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps loading while a newer search replaces an aborted one", async () => {
+    const fetchMock = mockOmdb({ inc: neverAnswers, ince: neverAnswers });
+    render(<App />);
+
+    await userEvent.type(screen.getByRole("textbox"), "inc");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await userEvent.type(screen.getByRole("textbox"), "e");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(screen.getByText("Loading...")).toBeInTheDocument();
   });
