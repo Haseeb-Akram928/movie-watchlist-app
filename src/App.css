@@ -173,8 +173,46 @@ body {
   background-color: var(--color-background-100);
 }
 
+/* The button covers its whole row, so that a click anywhere selects the movie */
+.btn-movie {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn-movie::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.btn-movie:focus-visible {
+  outline: none;
+}
+
+.btn-movie:focus-visible::after {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
 .list img {
   width: 100%;
+  grid-row: 1 / -1;
+}
+
+.no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  font-size: 2.4rem;
+  background-color: var(--color-background-900);
+}
+
+.list .no-poster {
   grid-row: 1 / -1;
 }
 
@@ -256,8 +294,13 @@ body {
   gap: 1.6rem;
 }
 
-.details img {
+.details img,
+.details .no-poster {
   width: 33%;
+}
+
+.details .no-poster {
+  flex-shrink: 0;
 }
 
 .details-overview {
@@ -327,4 +370,117 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Tablets: both boxes still fit next to each other */
+@media (max-width: 900px) {
+  .error {
+    padding: 4.8rem 1.6rem;
+    overflow-wrap: anywhere;
+  }
+
+  .nav-bar {
+    gap: 1.6rem;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  .list li {
+    column-gap: 1.6rem;
+    padding: 1.6rem 3.6rem 1.6rem 1.6rem;
+  }
+
+  .list div {
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+  }
+
+  .btn-delete {
+    right: 0.8rem;
+  }
+
+  .summary {
+    padding: 2.2rem 1.6rem 1.8rem;
+  }
+
+  .summary div {
+    flex-wrap: wrap;
+    gap: 0.8rem 1.6rem;
+  }
+
+  .list h3,
+  .details-overview h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .details-overview {
+    padding: 1.6rem 3.6rem 1.6rem 1.6rem;
+  }
+
+  .details section {
+    padding: 1.6rem;
+  }
+
+  .rating {
+    padding: 2rem 1.2rem;
+  }
+}
+
+/* Phones: the boxes are stacked and the whole page scrolls */
+@media (max-width: 700px) {
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+
+  body {
+    padding: 1.2rem;
+    overflow: auto;
+  }
+
+  .nav-bar {
+    grid-template-columns: auto auto;
+    gap: 1.2rem;
+    height: auto;
+    padding: 1.2rem 1.6rem;
+  }
+
+  .logo span {
+    font-size: 2.8rem;
+  }
+
+  .logo h1 {
+    font-size: 2rem;
+  }
+
+  .search {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .num-results {
+    font-size: 1.4rem;
+    text-align: right;
+  }
+
+  .main {
+    flex-direction: column;
+    gap: 1.2rem;
+    height: auto;
+    margin-top: 1.2rem;
+  }
+
+  .box {
+    width: 100%;
+    max-width: 100%;
+    min-height: 4rem;
+    overflow: hidden;
+  }
+
+  .btn-delete {
+    height: 2.4rem;
+  }
 }

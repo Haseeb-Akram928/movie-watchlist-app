@@ -1,11 +1,14 @@
 import { useState, useEffect } from "react";
+import { fetchFromOmdb, hasApiKey, MISSING_KEY_MESSAGE } from "../omdb";
 
-const KEY = "f84fc31d";
+const SEARCH_DELAY = 300;
 
 export default function useMovies(query) {
   const [movies, setMovies] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const searchText = query.trim();
 
   useEffect(
     function () {
@@ -13,45 +16,45 @@ export default function useMovies(query) {
 
       async function fetchMovies() {
         try {
-          setIsLoading(true);
-          setError("");
-
-          const res = await fetch(
-            `http://www.omdbapi.com/?apikey=${KEY}&s=${query}`,
-            { signal: controller.signal }
+          const data = await fetchFromOmdb(
+            { s: searchText },
+            controller.signal
           );
-
-          if (!res.ok)
-            throw new Error("Something went wrong with fetching movies");
-
-          const data = await res.json();
-          if (data.Response === "False") throw new Error("Movie not found");
+          if (controller.signal.aborted) return;
 
           setMovies(data.Search);
-          setError("");
         } catch (err) {
-          if (err.name !== "AbortError") {
-            console.log(err.message);
-            setError(err.message);
-          }
-        } finally {
-          setIsLoading(false);
+          if (controller.signal.aborted) return;
+
+          setMovies([]);
+          setError(err.message);
         }
+        setIsLoading(false);
       }
 
-      if (query.length < 3) {
-        setMovies([]);
-        setError("");
+      if (!hasApiKey()) {
+        setError(MISSING_KEY_MESSAGE);
         return;
       }
 
-      fetchMovies();
+      setError("");
+
+      if (searchText.length < 3) {
+        setMovies([]);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      // Wait for a pause in typing, the free OMDb key has a daily request limit
+      const timer = setTimeout(fetchMovies, SEARCH_DELAY);
 
       return function () {
+        clearTimeout(timer);
         controller.abort();
       };
     },
-    [query]
+    [searchText]
   );
 
   return { movies, isLoading, error };
