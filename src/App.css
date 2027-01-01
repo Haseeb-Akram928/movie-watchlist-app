@@ -178,6 +178,19 @@ body {
   grid-row: 1 / -1;
 }
 
+.no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  font-size: 2.4rem;
+  background-color: var(--color-background-900);
+}
+
+.list .no-poster {
+  grid-row: 1 / -1;
+}
+
 .list h3 {
   font-size: 1.8rem;
 }
@@ -256,8 +269,13 @@ body {
   gap: 1.6rem;
 }
 
-.details img {
+.details img,
+.details .no-poster {
   width: 33%;
+}
+
+.details .no-poster {
+  flex-shrink: 0;
 }
 
 .details-overview {

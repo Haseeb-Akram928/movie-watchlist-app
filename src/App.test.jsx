@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -97,6 +103,38 @@ describe("saved watched list", () => {
       expect(screen.getByText("0 movies")).toBeInTheDocument();
     }
   );
+
+  it("leaves unknown values out of the averages", () => {
+    // Older versions saved an unknown rating or runtime as null
+    const unknown = { imdbRating: null, runtime: null, poster: "N/A" };
+    const movies = [
+      savedMovie,
+      { ...savedMovie, ...unknown, imdbID: "tt0000001", title: "Rare Film" },
+    ];
+    localStorage.setItem("watched", JSON.stringify(movies));
+    const { container } = render(<App />);
+
+    expect(container.querySelector(".summary")).toHaveTextContent(
+      /2 movies.*8\.10.*7\.00.*224\.00 min/
+    );
+    expect(screen.getByText("Rare Film").closest("li")).toHaveTextContent(
+      /N\/A.*7.*N\/A/
+    );
+    expect(
+      screen.getByRole("img", { name: "No poster for Rare Film" })
+    ).toBeInTheDocument();
+  });
+
+  it("replaces a poster that fails to load", () => {
+    localStorage.setItem("watched", JSON.stringify([savedMovie]));
+    render(<App />);
+
+    fireEvent.error(screen.getByAltText(`${savedMovie.title} poster`));
+
+    expect(
+      screen.getByRole("img", { name: `No poster for ${savedMovie.title}` })
+    ).toBeInTheDocument();
+  });
 
   it("still works when storage is blocked", () => {
     const blocked = () => {
@@ -224,6 +262,25 @@ describe("movie details", () => {
         userRating: 9,
       },
     ]);
+  });
+
+  it("adds a movie whose rating and runtime are unknown", async () => {
+    mockOmdb({
+      inception: searchResult,
+      tt1375666: { ...inception, imdbRating: "N/A", Runtime: "N/A" },
+    });
+    const { container } = render(<App />);
+
+    await searchFor("inception");
+    await userEvent.click(screen.getByText("Inception"));
+    await screen.findByText(inception.Plot);
+    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    await userEvent.click(screen.getByText("+ Add to list"));
+
+    expect(container.querySelector(".summary")).toHaveTextContent(
+      /1 movie[^s].*N\/A.*9\.00.*N\/A$/
+    );
+    expect(container).not.toHaveTextContent("NaN");
   });
 
   it("shows an error that can be closed when the details fail to load", async () => {

@@ -7,6 +7,20 @@ import "./App.css";
 const average = (arr) =>
   arr.reduce((acc, cur, i, arr) => acc + cur / arr.length, 0);
 
+// OMDb sends "N/A" for values it does not know, they are saved as null
+const toNumber = (value) =>
+  Number.isFinite(Number(value)) ? Number(value) : null;
+
+// Movies with an unknown value do not count towards the average
+function formatAverage(values, unit = "") {
+  const knownValues = values.filter((value) => Number.isFinite(value));
+  if (values.length > 0 && knownValues.length === 0) return "N/A";
+  return average(knownValues).toFixed(2) + unit;
+}
+
+const formatRuntime = (runtime) =>
+  Number.isFinite(runtime) ? `${runtime} min` : "N/A";
+
 function getStoredWatched() {
   try {
     const storedValue = JSON.parse(localStorage.getItem("watched"));
@@ -192,7 +206,7 @@ function MovieList({ movies, onSelectMovie }) {
 function Movie({ movie, onSelectMovie }) {
   return (
     <li onClick={() => onSelectMovie(movie.imdbID)}>
-      <img src={movie.Poster} alt={`${movie.Title} poster`} />
+      <Poster src={movie.Poster} title={movie.Title} />
       <h3>{movie.Title}</h3>
       <div>
         <p>
@@ -201,6 +215,25 @@ function Movie({ movie, onSelectMovie }) {
         </p>
       </div>
     </li>
+  );
+}
+
+function Poster({ src, title }) {
+  const [isBroken, setIsBroken] = useState(false);
+
+  if (!src || src === "N/A" || isBroken)
+    return (
+      <span
+        className="no-poster"
+        role="img"
+        aria-label={`No poster for ${title}`}
+      >
+        🎬
+      </span>
+    );
+
+  return (
+    <img src={src} alt={`${title} poster`} onError={() => setIsBroken(true)} />
   );
 }
 
@@ -234,8 +267,8 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
       title,
       year,
       poster,
-      imdbRating: Number(imdbRating),
-      runtime: Number(runtime.split(" ").at(0)),
+      imdbRating: toNumber(imdbRating),
+      runtime: toNumber(runtime?.split(" ").at(0)),
       userRating,
     };
 
@@ -310,7 +343,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
       {!isLoading && !error && (
         <>
           <header>
-            <img src={poster} alt={`${title} poster`} />
+            <Poster src={poster} title={title} />
             <div className="details-overview">
               <h2>{title}</h2>
               <p>
@@ -357,9 +390,12 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
 }
 
 function WatchedSummary({ watched }) {
-  const avgImdbRating = average(watched.map((movie) => movie.imdbRating));
-  const avgUserRating = average(watched.map((movie) => movie.userRating));
-  const avgRuntime = average(watched.map((movie) => movie.runtime));
+  const avgImdbRating = formatAverage(watched.map((movie) => movie.imdbRating));
+  const avgUserRating = formatAverage(watched.map((movie) => movie.userRating));
+  const avgRuntime = formatAverage(
+    watched.map((movie) => movie.runtime),
+    " min"
+  );
 
   return (
     <div className="summary">
@@ -367,19 +403,21 @@ function WatchedSummary({ watched }) {
       <div>
         <p>
           <span>#️⃣</span>
-          <span>{watched.length} movies</span>
+          <span>
+            {watched.length} {watched.length === 1 ? "movie" : "movies"}
+          </span>
         </p>
         <p>
           <span>⭐️</span>
-          <span>{avgImdbRating.toFixed(2)}</span>
+          <span>{avgImdbRating}</span>
         </p>
         <p>
           <span>🌟</span>
-          <span>{avgUserRating.toFixed(2)}</span>
+          <span>{avgUserRating}</span>
         </p>
         <p>
           <span>⏳</span>
-          <span>{avgRuntime.toFixed(2)} min</span>
+          <span>{avgRuntime}</span>
         </p>
       </div>
     </div>
@@ -403,12 +441,12 @@ function WatchedMoviesList({ watched, onDeleteWatched }) {
 function WatchedMovie({ movie, onDeleteWatched }) {
   return (
     <li>
-      <img src={movie.poster} alt={`${movie.title} poster`} />
+      <Poster src={movie.poster} title={movie.title} />
       <h3>{movie.title}</h3>
       <div>
         <p>
           <span>⭐️</span>
-          <span>{movie.imdbRating}</span>
+          <span>{movie.imdbRating ?? "N/A"}</span>
         </p>
         <p>
           <span>🌟</span>
@@ -416,7 +454,7 @@ function WatchedMovie({ movie, onDeleteWatched }) {
         </p>
         <p>
           <span>⏳</span>
-          <span>{movie.runtime} min</span>
+          <span>{formatRuntime(movie.runtime)}</span>
         </p>
 
         <button
