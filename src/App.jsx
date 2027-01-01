@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import useMovies from "./components/useMovies";
 import StarRating from "./components/StarRating";
-import { getOmdbUrl } from "./omdb";
+import { fetchFromOmdb } from "./omdb";
 import "./App.css";
 
 const average = (arr) =>
@@ -262,9 +262,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
     function () {
       async function getMovieDetails() {
         setIsLoading(true);
-        const res = await fetch(getOmdbUrl({ i: selectedId }));
-        const data = await res.json();
-        setMovie(data);
+        setMovie(await fetchFromOmdb({ i: selectedId }));
         setIsLoading(false);
       }
       getMovieDetails();

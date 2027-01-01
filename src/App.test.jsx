@@ -16,16 +16,25 @@ const searchResult = {
   ],
 };
 
-// Answers OMDb requests by their "s" or "i" value, the real API is never called
+// Answers OMDb requests by their "s" or "i" value, the real API is never called.
+// A function is called for its answer, anything else is sent as JSON.
 function mockOmdb(answers) {
-  const fetchMock = vi.fn(async (url) => {
+  const fetchMock = vi.fn((url, { signal } = {}) => {
     const params = new URL(url).searchParams;
     const answer = answers[params.get("s") ?? params.get("i")];
-    return Response.json(answer);
+
+    return new Promise((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason));
+      Promise.resolve(
+        typeof answer === "function" ? answer() : Response.json(answer)
+      ).then(resolve, reject);
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+const neverAnswers = () => new Promise(() => {});
 
 beforeEach(() => {
   vi.stubEnv("VITE_OMDB_API_KEY", "test-key");
@@ -102,5 +111,59 @@ describe("OMDb configuration", () => {
     expect(url.origin).toBe("https://www.omdbapi.com");
     expect(url.searchParams.get("apikey")).toBe("test-key");
     expect(url.searchParams.get("s")).toBe("fast & furious");
+  });
+});
+
+describe("movie search", () => {
+  it("keeps loading while a newer search replaces an aborted one", async () => {
+    mockOmdb({ inc: neverAnswers, ince: neverAnswers });
+    render(<App />);
+
+    await userEvent.type(screen.getByRole("textbox"), "ince");
+
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+  });
+
+  it("stops loading when the search text becomes too short", async () => {
+    mockOmdb({ inc: neverAnswers });
+    render(<App />);
+
+    await userEvent.type(screen.getByRole("textbox"), "inc{Backspace}");
+
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Too many results.", 200],
+    ["Invalid API key!", 401],
+  ])("shows the reason OMDb gives: %s", async (reason, status) => {
+    mockOmdb({
+      the: () =>
+        Response.json({ Response: "False", Error: reason }, { status }),
+    });
+    render(<App />);
+
+    await userEvent.type(screen.getByRole("textbox"), "the");
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+  });
+
+  it("clears the previous results when a search fails", async () => {
+    mockOmdb({
+      inception: searchResult,
+      inceptionx: () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    render(<App />);
+    const search = screen.getByRole("textbox");
+
+    await userEvent.click(search);
+    await userEvent.paste("inception");
+    await screen.findByText("Inception");
+    await userEvent.type(search, "x");
+
+    expect(
+      await screen.findByText(/Could not reach the movie database/)
+    ).toBeInTheDocument();
+    expect(screen.getByText("0")).toBeInTheDocument();
   });
 });
