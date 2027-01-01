@@ -141,7 +141,8 @@ function Search({ query, setQuery }) {
   useEffect(
     function () {
       function callback(e) {
-        if (document.activeElement === inputEl.current) return;
+        // Enter belongs to the focused control, if there is one
+        if (document.activeElement?.closest("button, input")) return;
 
         if (e.code === "Enter") {
           inputEl.current.focus();

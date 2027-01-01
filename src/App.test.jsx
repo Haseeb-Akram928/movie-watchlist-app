@@ -204,6 +204,31 @@ describe("movie search", () => {
     expect(screen.getByText("Loading...")).toBeInTheDocument();
   });
 
+  it("clears and focuses the search when Enter is pressed on the page", async () => {
+    mockOmdb({ inception: searchResult });
+    render(<App />);
+    const search = screen.getByRole("textbox");
+
+    await searchFor("inception");
+    act(() => search.blur());
+    await userEvent.keyboard("{Enter}");
+
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("");
+  });
+
+  it("leaves Enter to the focused button", async () => {
+    mockOmdb({ inception: searchResult });
+    render(<App />);
+
+    await searchFor("inception");
+    act(() => screen.getAllByText("–")[1].focus());
+    await userEvent.keyboard("{Enter}");
+
+    expect(screen.getByRole("textbox")).toHaveValue("inception");
+    expect(screen.queryByText("Movies you watched")).not.toBeInTheDocument();
+  });
+
   it("stops loading when the search text becomes too short", async () => {
     mockOmdb({ inc: neverAnswers });
     render(<App />);
