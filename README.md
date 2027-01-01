@@ -23,7 +23,7 @@ usePopcorn is a movie discovery app that lets you search for films, explore deta
 
 ## 🚀 Getting started
 
-You need [Node.js](https://nodejs.org/) 24 (the version used in CI) and a free [OMDb API key](https://www.omdbapi.com/apikey.aspx).
+You need [Node.js](https://nodejs.org/) 24 (24.15 or newer) and a free [OMDb API key](https://www.omdbapi.com/apikey.aspx).
 
 1. Clone the repository and install the dependencies:
 
