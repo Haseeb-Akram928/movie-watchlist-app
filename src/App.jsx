@@ -8,15 +8,22 @@ const average = (arr) =>
 
 const KEY = "f84fc31d";
 
+function getStoredWatched() {
+  try {
+    const storedValue = JSON.parse(localStorage.getItem("watched"));
+    if (!Array.isArray(storedValue)) return [];
+    return storedValue.filter((movie) => movie?.imdbID);
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const { movies, isLoading, error } = useMovies(query);
 
-  const [watched, setWatched] = useState(function () {
-    const storedValue = localStorage.getItem("watched");
-    return JSON.parse(storedValue);
-  });
+  const [watched, setWatched] = useState(getStoredWatched);
 
   function handleSelectMovie(id) {
     setSelectedId((selectedId) => (id === selectedId ? null : id));
@@ -36,7 +43,11 @@ export default function App() {
 
   useEffect(
     function () {
-      localStorage.setItem("watched", JSON.stringify(watched));
+      try {
+        localStorage.setItem("watched", JSON.stringify(watched));
+      } catch {
+        // Storage is blocked or full: the list still works until the page closes
+      }
     },
     [watched]
   );
