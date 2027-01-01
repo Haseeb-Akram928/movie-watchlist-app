@@ -64,6 +64,12 @@ async function searchFor(title) {
   await screen.findByText(searchResult.Search[0].Title);
 }
 
+function rateSelectedMovie(rating) {
+  return userEvent.click(
+    screen.getByRole("button", { name: `Rate ${rating} out of 10` })
+  );
+}
+
 beforeEach(() => {
   vi.stubEnv("VITE_OMDB_API_KEY", "test-key");
 });
@@ -242,12 +248,12 @@ describe("movie search", () => {
 describe("movie details", () => {
   it("adds a rated movie to the watched list", async () => {
     mockOmdb({ inception: searchResult, tt1375666: inception });
-    const { container } = render(<App />);
+    render(<App />);
 
     await searchFor("inception");
     await userEvent.click(screen.getByText("Inception"));
     await screen.findByText(inception.Plot);
-    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    await rateSelectedMovie(9);
     await userEvent.click(screen.getByText("+ Add to list"));
 
     expect(screen.getByText("Movies you watched")).toBeInTheDocument();
@@ -274,7 +280,7 @@ describe("movie details", () => {
     await searchFor("inception");
     await userEvent.click(screen.getByText("Inception"));
     await screen.findByText(inception.Plot);
-    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    await rateSelectedMovie(9);
     await userEvent.click(screen.getByText("+ Add to list"));
 
     expect(container.querySelector(".summary")).toHaveTextContent(
@@ -330,12 +336,12 @@ describe("movie details", () => {
       tt1375666: inception,
       tt7321322: theCrack,
     });
-    const { container } = render(<App />);
+    render(<App />);
 
     await searchFor("inception");
     await userEvent.click(screen.getByText("Inception"));
     await screen.findByRole("heading", { level: 2, name: "Inception" });
-    await userEvent.click(container.querySelectorAll(".rating [role]")[8]);
+    await rateSelectedMovie(9);
     expect(screen.getByText("+ Add to list")).toBeInTheDocument();
     await userEvent.click(screen.getByText("The Crack"));
     await screen.findByRole("heading", { level: 2, name: "The Crack" });
