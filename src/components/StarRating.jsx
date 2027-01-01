@@ -3,12 +3,14 @@ import PropTypes from "prop-types";
 
 const containerStyle = {
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
   gap: "16px",
 };
 
 const starContainerStyle = {
   display: "flex",
+  minWidth: 0,
 };
 
 StarRating.propTypes = {
@@ -41,6 +43,9 @@ export default function StarRating({
   const textStyle = {
     lineHeight: "1",
     margin: "0",
+    // Keeps room for the number, so that nothing moves when it appears
+    minWidth: "2ch",
+    minHeight: "1em",
     color,
     fontSize: `${size / 1.5}px`,
   };
@@ -89,6 +94,7 @@ function Star({
     width: `${size}px`,
     height: `${size}px`,
     display: "block",
+    minWidth: 0,
     padding: 0,
     border: "none",
     background: "none",

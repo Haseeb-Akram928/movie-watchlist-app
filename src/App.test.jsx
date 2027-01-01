@@ -314,6 +314,20 @@ describe("movie details", () => {
     ]);
   });
 
+  it("scrolls to the details of the selected movie", async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    mockOmdb({ inception: searchResult, tt1375666: inception });
+    render(<App />);
+
+    await searchFor("inception");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    await selectMovie("Inception");
+    await screen.findByText(inception.Plot);
+
+    expect(scrollIntoView.mock.contexts.at(-1)).toHaveClass("details");
+    scrollIntoView.mockRestore();
+  });
+
   it("opens and closes with the keyboard", async () => {
     mockOmdb({ inception: searchResult, tt1375666: inception });
     render(<App />);

@@ -264,6 +264,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [userRating, setUserRating] = useState("");
+  const detailsEl = useRef(null);
 
   const isWatched = watched.map((movie) => movie.imdbID).includes(selectedId);
   const watchedUserRating = watched.find(
@@ -338,6 +339,14 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
     [selectedId]
   );
 
+  // On small screens the details are below the results, out of sight
+  useEffect(
+    function () {
+      detailsEl.current.scrollIntoView();
+    },
+    [isLoading]
+  );
+
   useEffect(
     function () {
       if (!title) return;
@@ -351,7 +360,7 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
   );
 
   return (
-    <div className="details">
+    <div className="details" ref={detailsEl}>
       <button
         type="button"
         className="btn-back"
