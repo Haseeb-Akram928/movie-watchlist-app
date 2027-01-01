@@ -220,6 +220,47 @@ describe("movie search", () => {
     expect(screen.getByText("Loading...")).toBeInTheDocument();
   });
 
+  it("ignores a late answer to an older search", async () => {
+    let answerOlder;
+    mockOmdb({
+      inc: () =>
+        new Promise((resolve) => {
+          answerOlder = () =>
+            resolve(
+              Response.json({
+                Response: "True",
+                Search: [{ ...searchResult.Search[0], Title: "Older result" }],
+              })
+            );
+        }),
+      inception: searchResult,
+    });
+    render(<App />);
+    const search = screen.getByLabelText("Search movies");
+
+    await userEvent.type(search, "inc");
+    await waitFor(() => expect(answerOlder).toBeDefined());
+    await userEvent.type(search, "eption");
+    await screen.findByText("Inception");
+    await act(async () => answerOlder());
+
+    expect(screen.getByText("Inception")).toBeInTheDocument();
+    expect(screen.queryByText("Older result")).not.toBeInTheDocument();
+  });
+
+  it("shows a general message when the server answers with a web page", async () => {
+    mockOmdb({
+      inception: () => new Response("<h1>Server error</h1>", { status: 500 }),
+    });
+    render(<App />);
+
+    await userEvent.type(screen.getByLabelText("Search movies"), "inception");
+
+    expect(
+      await screen.findByText(/Something went wrong with fetching movies/)
+    ).toBeInTheDocument();
+  });
+
   it("clears and focuses the search when Enter is pressed on the page", async () => {
     mockOmdb({ inception: searchResult });
     render(<App />);
@@ -341,6 +382,22 @@ describe("movie details", () => {
     expect(screen.getByText("Movies you watched")).toBeInTheDocument();
   });
 
+  it.each(["Close movie details", "+ Add to list"])(
+    "returns the focus to the movie after %s",
+    async (buttonName) => {
+      mockOmdb({ inception: searchResult, tt1375666: inception });
+      render(<App />);
+
+      await searchFor("inception");
+      await selectMovie("Inception");
+      await screen.findByText(inception.Plot);
+      await rateSelectedMovie(9);
+      await userEvent.click(screen.getByRole("button", { name: buttonName }));
+
+      expect(screen.getByRole("button", { name: "Inception" })).toHaveFocus();
+    }
+  );
+
   it("adds a movie whose rating and runtime are unknown", async () => {
     mockOmdb({
       inception: searchResult,
@@ -373,6 +430,7 @@ describe("movie details", () => {
     expect(
       await screen.findByText(/Could not reach the movie database/)
     ).toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("Close movie details"));
     expect(screen.getByText("Movies you watched")).toBeInTheDocument();
   });

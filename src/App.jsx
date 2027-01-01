@@ -339,6 +339,15 @@ function MovieDetails({ selectedId, onCloseMovie, onAddWatched, watched }) {
     [selectedId]
   );
 
+  // Closing removes the focused button, so give the focus back to the movie
+  useEffect(function () {
+    const opener = document.activeElement;
+
+    return function () {
+      if (document.activeElement === document.body) opener.focus();
+    };
+  }, []);
+
   // On small screens the details are below the results, out of sight
   useEffect(
     function () {
